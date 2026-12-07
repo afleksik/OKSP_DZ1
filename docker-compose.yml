@@ -1,0 +1,56 @@
+name: aleksandr_romanenkov
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: portal
+      POSTGRES_DB: aleksandr_romanenkov_dz1
+      TZ: Europe/Moscow
+      PGTZ: Europe/Moscow
+    command: >
+      postgres
+      -c shared_buffers=512MB
+      -c work_mem=16MB
+      -c maintenance_work_mem=128MB
+      -c max_connections=100
+      -c shared_preload_libraries=pg_stat_statements
+      -c pg_stat_statements.track=all
+      -c pg_stat_statements.max=5000
+      -c timezone=Europe/Moscow
+      -c log_min_duration_statement=200
+    ports:
+      - "31003:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portal -d aleksandr_romanenkov_dz1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://portal:portal@db:5432/aleksandr_romanenkov_dz1
+      SEED_DSN: postgresql://portal:portal@db:5432/aleksandr_romanenkov_dz1
+      DB_SCHEMA: aleksandr_romanenkov
+      SECRET_KEY: lancet-dz1-local-secret
+      PORT_API: "30003"
+      TZ: Europe/Moscow
+    ports:
+      - "30003:8000"
+    volumes:
+      - ./app:/srv/app
+      - ./db:/srv/db
+      - ./tests:/srv/tests
+      - ./tools:/srv/tools
+      - ./measurements:/srv/measurements
+      - ./pytest.ini:/srv/pytest.ini
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
